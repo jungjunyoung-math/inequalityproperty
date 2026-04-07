@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>부등식의 성질 시각화</title>
+<style>
+  body { 
+    font-family: 'Malgun Gothic', '맑은 고딕', sans-serif; 
+    text-align: center; 
+    background-color: #f8f9fa; 
+    margin: 0; 
+    padding: 20px; 
+  }
+  .container { 
+    max-width: 900px; 
+    margin: 0 auto; 
+    background: white; 
+    padding: 30px; 
+    border-radius: 12px; 
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1); 
+  }
+  h2 { color: #343a40; margin-top: 0; }
+  .controls { margin-bottom: 20px; font-size: 1.1em; }
+  select { 
+    font-size: 16px; 
+    padding: 6px 12px; 
+    margin: 0 10px; 
+    border-radius: 6px; 
+    border: 1px solid #ced4da; 
+  }
+  .btn-group { margin: 20px 0; }
+  button { 
+    font-size: 16px; 
+    font-weight: bold;
+    padding: 10px 20px; 
+    margin: 0 5px; 
+    cursor: pointer; 
+    background: #4dabf7; 
+    color: white; 
+    border: none; 
+    border-radius: 8px; 
+    transition: background 0.2s;
+  }
+  button:hover { background: #339af0; }
+  .btn-minus { background: #ff8787; }
+  .btn-minus:hover { background: #fa5252; }
+  .btn-mul { background: #51cf66; }
+  .btn-mul:hover { background: #40c057; }
+  .btn-div { background: #fcc419; }
+  .btn-div:hover { background: #fab005; }
+  
+  canvas { 
+    background: #ffffff; 
+    margin-top: 10px; 
+    border: 1px solid #e9ecef; 
+    border-radius: 8px; 
+    width: 100%;
+    max-width: 800px;
+  }
+  .msg-box { 
+    font-size: 20px; 
+    font-weight: bold; 
+    margin: 20px 0; 
+    padding: 15px;
+    background: #f1f3f5;
+    border-radius: 8px;
+    min-height: 30px; 
+  }
+  .highlight { color: #e03131; }
+</style>
+</head>
+<body>
+
+  <div class="container">
+    <h2>부등식의 성질 시각화</h2>
+    <p style="color:#868e96; margin-bottom:25px;">a와 b를 선택하고, 같은 수 c를 연산했을 때 부등호가 어떻게 변하는지 확인해 보세요.</p>
+    
+    <div class="controls">
+      <label>a = <select id="selA"></select></label>
+      <label>b = <select id="selB"></select></label>
+      <label>c = 
+        <select id="selC">
+          <option value="3">3</option>
+          <option value="2">2</option>
+          <option value="-2" selected>-2</option>
+          <option value="-3">-3</option>
+        </select>
+      </label>
+    </div>
+    
+    <div class="btn-group">
+      <button onclick="calc('+')">더하기 (+c)</button>
+      <button class="btn-minus" onclick="calc('-')">빼기 (-c)</button>
+      <button class="btn-mul" onclick="calc('*')">곱하기 (×c)</button>
+      <button class="btn-div" onclick="calc('/')">나누기 (÷c)</button>
+    </div>
+    
+    <div class="msg-box" id="message">버튼을 눌러 결과를 확인하세요!</div>
+    
+    <!-- 하단 텍스트 공간을 위해 높이를 400에서 460으로 늘렸습니다 -->
+    <canvas id="mathCanvas" width="800" height="460"></canvas>
+  </div>
+
+<script>
+  const selA = document.getElementById('selA');
+  const selB = document.getElementById('selB');
+  const selC = document.getElementById('selC');
+  const canvas = document.getElementById('mathCanvas');
+  const ctx = canvas.getContext('2d');
+  const msg = document.getElementById('message');
+
+  for(let i=1; i<=4; i++) {
+    selA.add(new Option(i, i));
+  }
+  
+  function updateB() {
+    let a = parseInt(selA.value);
+    selB.innerHTML = '';
+    for(let i = a + 1; i <= 5; i++) {
+      selB.add(new Option(i, i));
+    }
+    drawBasic(); 
+  }
+
+  selA.addEventListener('change', updateB);
+  selB.addEventListener('change', drawBasic);
+  selC.addEventListener('change', drawBasic);
+
+  updateB();
+
+  function formatNum(n) {
+    if(Number.isInteger(n)) return n;
+    return n.toFixed(2);
+  }
+
+  function drawBasic() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    let a = parseInt(selA.value);
+    let b = parseInt(selB.value);
+    msg.innerHTML = `<span style="color:#228be6;">a(${a})</span> &lt; <span style="color:#fa5252;">b(${b})</span> 상태입니다. 연산 버튼을 눌러보세요.`;
+    drawScene(a, b, null, null, '', parseInt(selC.value));
+  }
+
+  function calc(op) {
+    let a = parseInt(selA.value);
+    let b = parseInt(selB.value);
+    let c = parseInt(selC.value);
+    let valA, valB;
+    
+    if(op === '+') { valA = a + c; valB = b + c; }
+    if(op === '-') { valA = a - c; valB = b - c; }
+    if(op === '*') { valA = a * c; valB = b * c; }
+    if(op === '/') { valA = a / c; valB = b / c; }
+
+    let isFlipped = valA > valB;
+    let signStr = isFlipped ? '&gt;' : '&lt;';
+    let flipText = isFlipped ? '<span class="highlight"> (부등호 방향이 바뀌었어요!)</span>' : '';
+    
+    let opStr = op === '*' ? '×' : op === '/' ? '÷' : op;
+    let cStr = c < 0 ? `(${c})` : c;
+    
+    msg.innerHTML = `<span style="color:#228be6;">a ${opStr} ${cStr}</span> <span style="font-size:28px; margin:0 15px;">${signStr}</span> <span style="color:#fa5252;">b ${opStr} ${cStr}</span> ${flipText}`;
+
+    drawScene(a, b, valA, valB, op, c);
+  }
+
+  function drawScene(a, b, vA, vB, op, c) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    let minX = Math.min(0, a, b);
+    let maxX = Math.max(0, a, b);
+    if(vA !== null && vB !== null) {
+        minX = Math.min(minX, vA, vB);
+        maxX = Math.max(maxX, vA, vB);
+    }
+    
+    let pad = Math.max(2, (maxX - minX) * 0.15);
+    let rangeMin = minX - pad;
+    let rangeMax = maxX + pad;
+    
+    function getX(val) {
+        return 60 + ((val - rangeMin) / (rangeMax - rangeMin)) * (canvas.width - 120);
+    }
+
+    let yTop = 100;
+    // 하단 수직선 위치를 조금 더 내렸습니다.
+    let yBottom = 320; 
+
+    // 상단 수직선
+    drawLine(yTop, rangeMin, rangeMax, getX);
+    // 텍스트 오프셋(높이) 파라미터 추가
+    drawPoint(getX(0), yTop, '0', '#868e96', true, 30);
+    drawPoint(getX(a), yTop, `a = ${a}`, '#228be6', false, 30);
+    drawPoint(getX(b), yTop, `b = ${b}`, '#fa5252', false, 30);
+    
+    drawText('<', (getX(a) + getX(b)) / 2, yTop - 35, '#343a40', '30px');
+
+    // 하단 수직선
+    if(vA !== null && vB !== null) {
+        drawLine(yBottom, rangeMin, rangeMax, getX);
+        
+        let opStr = op === '*' ? '×' : op === '/' ? '÷' : op;
+        let cStr = c < 0 ? `(${c})` : c;
+        
+        // 0은 30px 아래에 표시
+        drawPoint(getX(0), yBottom, '0', '#868e96', true, 30);
+        
+        // ★ 핵심 수정 부분: 파란색 글씨는 35px 아래, 빨간색 글씨는 65px 아래에 그려 겹치지 않게 만듭니다.
+        drawPoint(getX(vA), yBottom, `a${opStr}${cStr} = ${formatNum(vA)}`, '#228be6', false, 35);
+        drawPoint(getX(vB), yBottom, `b${opStr}${cStr} = ${formatNum(vB)}`, '#fa5252', false, 65);
+
+        let resultSign = vA < vB ? '<' : '>';
+        let signColor = vA > vB ? '#e03131' : '#343a40';
+        drawText(resultSign, (getX(vA) + getX(vB)) / 2, yBottom - 35, signColor, '30px');
+
+        drawCurveArrow(getX(a), yTop + 20, getX(vA), yBottom - 30, 'rgba(34, 139, 230, 0.7)');
+        drawCurveArrow(getX(b), yTop + 20, getX(vB), yBottom - 30, 'rgba(250, 82, 82, 0.7)');
+    }
+  }
+
+  function drawLine(y, min, max, getX) {
+    ctx.beginPath();
+    ctx.moveTo(getX(min), y);
+    ctx.lineTo(getX(max), y);
+    ctx.strokeStyle = '#adb5bd';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+
+  // 텍스트 세로 위치(yOffset)를 받아 글씨가 들어갈 높이를 조절하는 함수로 개선했습니다.
+  function drawPoint(x, y, label, color, isZero, yOffset) {
+    ctx.beginPath();
+    ctx.arc(x, y, 7, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.strokeStyle = 'white';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    
+    ctx.fillStyle = color;
+    ctx.font = isZero ? 'bold 16px "Malgun Gothic"' : 'bold 18px "Malgun Gothic"';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, x, y + yOffset); 
+  }
+  
+  function drawText(text, x, y, color, size) {
+    ctx.fillStyle = color;
+    ctx.font = `bold ${size} "Malgun Gothic"`;
+    ctx.textAlign = 'center';
+    ctx.fillText(text, x, y);
+  }
+
+  function drawCurveArrow(startX, startY, endX, endY, color) {
+    ctx.beginPath();
+    ctx.moveTo(startX, startY);
+    
+    let cpY = (startY + endY) / 2; 
+    
+    ctx.bezierCurveTo(startX, cpY, endX, cpY, endX, endY);
+    
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 4;
+    ctx.setLineDash([8, 6]); 
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.beginPath();
+    ctx.moveTo(endX, endY + 4);
+    ctx.lineTo(endX - 10, endY - 12);
+    ctx.lineTo(endX + 10, endY - 12);
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+</script>
+</body>
+</html>
